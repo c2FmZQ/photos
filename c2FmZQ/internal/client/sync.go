@@ -840,9 +840,13 @@ func (c *Client) sendAddAlbum(album *stingle.Album) error {
 	params["encPrivateKey"] = album.EncPrivateKey
 	params["metadata"] = album.Metadata
 	params["publicKey"] = album.PublicKey
+	encParams, err := c.encodeParams(params)
+	if err != nil {
+		return err
+	}
 	form := url.Values{}
 	form.Set("token", c.Account.Token)
-	form.Set("params", c.encodeParams(params))
+	form.Set("params", encParams)
 
 	sr, err := c.sendRequest("/v2/sync/addAlbum", form, "")
 	if err != nil {
@@ -860,9 +864,13 @@ func (c *Client) sendDeleteAlbum(albumID string) error {
 	}
 	params := make(map[string]string)
 	params["albumId"] = albumID
+	encParams, err := c.encodeParams(params)
+	if err != nil {
+		return err
+	}
 	form := url.Values{}
 	form.Set("token", c.Account.Token)
-	form.Set("params", c.encodeParams(params))
+	form.Set("params", encParams)
 
 	sr, err := c.sendRequest("/v2/sync/deleteAlbum", form, "")
 	if err != nil {
@@ -882,9 +890,13 @@ func (c *Client) sendRenameAlbum(album *stingle.Album) error {
 	params["albumId"] = album.AlbumID
 	params["metadata"] = album.Metadata
 
+	encParams, err := c.encodeParams(params)
+	if err != nil {
+		return err
+	}
 	form := url.Values{}
 	form.Set("token", c.Account.Token)
-	form.Set("params", c.encodeParams(params))
+	form.Set("params", encParams)
 
 	sr, err := c.sendRequest("/v2/sync/renameAlbum", form, "")
 	if err != nil {
@@ -907,9 +919,13 @@ func (c *Client) sendEditPerms(album *stingle.Album) error {
 	params := make(map[string]string)
 	params["album"] = string(ja)
 
+	encParams, err := c.encodeParams(params)
+	if err != nil {
+		return err
+	}
 	form := url.Values{}
 	form.Set("token", c.Account.Token)
-	form.Set("params", c.encodeParams(params))
+	form.Set("params", encParams)
 
 	sr, err := c.sendRequest("/v2/sync/editPerms", form, "")
 	if err != nil {
@@ -950,9 +966,13 @@ func (c *Client) sendMoveFiles(key MoveKey, files []*stingle.File) error {
 	}
 	params["count"] = fmt.Sprintf("%d", len(files))
 
+	encParams, err := c.encodeParams(params)
+	if err != nil {
+		return err
+	}
 	form := url.Values{}
 	form.Set("token", c.Account.Token)
-	form.Set("params", c.encodeParams(params))
+	form.Set("params", encParams)
 
 	sr, err := c.sendRequest("/v2/sync/moveFile", form, "")
 	if err != nil {
@@ -974,9 +994,13 @@ func (c *Client) sendDelete(files []string) error {
 	}
 	params["count"] = fmt.Sprintf("%d", len(files))
 
+	encParams, err := c.encodeParams(params)
+	if err != nil {
+		return err
+	}
 	form := url.Values{}
 	form.Set("token", c.Account.Token)
-	form.Set("params", c.encodeParams(params))
+	form.Set("params", encParams)
 
 	sr, err := c.sendRequest("/v2/sync/delete", form, "")
 	if err != nil {

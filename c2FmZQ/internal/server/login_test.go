@@ -117,6 +117,22 @@ func TestLogin(t *testing.T) {
 	if err := c.getServerPK(); err == nil {
 		t.Error("c.getServerPK should have failed but succeeded")
 	}
+
+	// Reject low-order Curve25519 public key during account creation.
+	lowOrderPK := stingle.PublicKeyFromBytes(make([]byte, 32))
+	form := url.Values{}
+	form.Set("email", "loworder@example.com")
+	form.Set("password", "PASSWORD")
+	form.Set("salt", "SALT")
+	form.Set("keyBundle", stingle.MakeKeyBundle(lowOrderPK))
+	form.Set("isBackup", "0")
+	sr, err := c.sendRequest("/v2/register/createAccount", form)
+	if err != nil {
+		t.Fatalf("createAccount request failed: %v", err)
+	}
+	if sr.Status != "nok" {
+		t.Errorf("createAccount with low-order public key status = %q, want nok", sr.Status)
+	}
 }
 
 func (c *client) createAccount(email string) error {

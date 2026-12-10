@@ -60,6 +60,7 @@ func (s *Server) handleCreateAccount(req *http.Request) *stingle.Response {
 	defer time.Sleep(time.Duration(time.Now().UnixNano()%200) * time.Millisecond)
 	pk, _, err := stingle.DecodeKeyBundle(req.PostFormValue("keyBundle"))
 	if err != nil {
+		log.Errorf("DecodeKeyBundle: %v", err)
 		return stingle.ResponseNOK()
 	}
 	hashed, err := bcryptGen([]byte(req.PostFormValue("password")), 12)
@@ -397,8 +398,13 @@ func (s *Server) handleCheckKey(req *http.Request) *stingle.Response {
 			s.checkKeyCache.Add(email, serverPK)
 		}
 	}
+	challenge, err := pk.SealBox(append([]byte("validkey_"), rnd[:16]...))
+	if err != nil {
+		log.Errorf("SealBox: %v", err)
+		return stingle.ResponseNOK()
+	}
 	return stingle.ResponseOK().
-		AddPart("challenge", pk.SealBox(append([]byte("validkey_"), rnd[:16]...))).
+		AddPart("challenge", challenge).
 		AddPart("isKeyBackedUp", isBackup).
 		AddPart("serverPK", base64.StdEncoding.EncodeToString(serverPK.ToBytes()))
 }

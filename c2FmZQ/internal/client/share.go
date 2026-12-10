@@ -87,7 +87,10 @@ func (c *Client) Share(pattern string, shareWith []string, permissions []string)
 	c.Printf("%*s %s\n", -maxSize, "Email", "Public Key")
 	var list []string
 	for _, m := range members {
-		pk, _ := m.PK()
+		pk, err := m.PK()
+		if err != nil {
+			return err
+		}
 		list = append(list, fmt.Sprintf("%*s % X", -maxSize, sanitize(m.Email), pk.ToBytes()))
 	}
 	sort.Strings(list)
@@ -116,7 +119,11 @@ func (c *Client) Share(pattern string, shareWith []string, permissions []string)
 				sk.Wipe()
 				return err
 			}
-			sharingKeys[id] = pk.SealBoxBase64(sk.ToBytes())
+			sharingKeys[id], err = pk.SealBoxBase64(sk.ToBytes())
+			if err != nil {
+				sk.Wipe()
+				return err
+			}
 			ids = append(ids, id)
 		}
 		sk.Wipe()
@@ -334,7 +341,11 @@ L:
 	c.Printf("Contacts:\n\n")
 	c.Printf("%*s %s\n", -maxSize, "Email", "Public Key")
 	for _, contact := range show {
-		pk, _ := contact.PK()
+		pk, err := contact.PK()
+		if err != nil {
+			c.Printf("%*s <invalid public key: %v>\n", -maxSize, contact.Email, err)
+			continue
+		}
 		c.Printf("%*s % X\n", -maxSize, contact.Email, pk.ToBytes())
 	}
 	return nil
@@ -373,9 +384,13 @@ func (c *Client) sendGetContact(email string) (*stingle.Contact, error) {
 	params := make(map[string]string)
 	params["email"] = email
 
+	encParams, err := c.encodeParams(params)
+	if err != nil {
+		return nil, err
+	}
 	form := url.Values{}
 	form.Set("token", c.Account.Token)
-	form.Set("params", c.encodeParams(params))
+	form.Set("params", encParams)
 
 	sr, err := c.sendRequest("/v2/sync/getContact", form, "")
 	if err != nil {
@@ -407,9 +422,13 @@ func (c *Client) sendShare(album *stingle.Album, sharingKeys map[string]string) 
 	params["album"] = string(aj)
 	params["sharingKeys"] = string(kj)
 
+	encParams, err := c.encodeParams(params)
+	if err != nil {
+		return err
+	}
 	form := url.Values{}
 	form.Set("token", c.Account.Token)
-	form.Set("params", c.encodeParams(params))
+	form.Set("params", encParams)
 
 	sr, err := c.sendRequest("/v2/sync/share", form, "")
 	if err != nil {
@@ -428,9 +447,13 @@ func (c *Client) sendUnshareAlbum(albumID string) error {
 	params := make(map[string]string)
 	params["albumId"] = albumID
 
+	encParams, err := c.encodeParams(params)
+	if err != nil {
+		return err
+	}
 	form := url.Values{}
 	form.Set("token", c.Account.Token)
-	form.Set("params", c.encodeParams(params))
+	form.Set("params", encParams)
 
 	sr, err := c.sendRequest("/v2/sync/unshareAlbum", form, "")
 	if err != nil {
@@ -449,9 +472,13 @@ func (c *Client) sendLeaveAlbum(albumID string) error {
 	params := make(map[string]string)
 	params["albumId"] = albumID
 
+	encParams, err := c.encodeParams(params)
+	if err != nil {
+		return err
+	}
 	form := url.Values{}
 	form.Set("token", c.Account.Token)
-	form.Set("params", c.encodeParams(params))
+	form.Set("params", encParams)
 
 	sr, err := c.sendRequest("/v2/sync/leaveAlbum", form, "")
 	if err != nil {
@@ -475,9 +502,13 @@ func (c *Client) sendRemoveAlbumMember(album *stingle.Album, id int64) error {
 	params["album"] = string(aj)
 	params["memberUserId"] = fmt.Sprintf("%d", id)
 
+	encParams, err := c.encodeParams(params)
+	if err != nil {
+		return err
+	}
 	form := url.Values{}
 	form.Set("token", c.Account.Token)
-	form.Set("params", c.encodeParams(params))
+	form.Set("params", encParams)
 
 	sr, err := c.sendRequest("/v2/sync/removeAlbumMember", form, "")
 	if err != nil {

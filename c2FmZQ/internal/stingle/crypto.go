@@ -18,10 +18,14 @@
 package stingle
 
 import (
+	"crypto/ecdh"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 )
+
+var x25519TestScalar = [32]byte{8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 64}
 
 type PublicKey struct {
 	B [32]byte
@@ -30,6 +34,36 @@ type PublicKey struct {
 func PublicKeyFromBytes(b []byte) (pk PublicKey) {
 	copy(pk.B[:], b)
 	return
+}
+
+// ParsePublicKey validates that b is a 32-byte non-low-order Curve25519
+// public key and returns it as a PublicKey.
+func ParsePublicKey(b []byte) (PublicKey, error) {
+	if len(b) != 32 {
+		return PublicKey{}, errors.New("invalid public key")
+	}
+	pk := PublicKeyFromBytes(b)
+	if err := pk.Validate(); err != nil {
+		return PublicKey{}, err
+	}
+	return pk, nil
+}
+
+// Validate returns an error if pk is a low-order Curve25519 point.
+func (pk PublicKey) Validate() error {
+	curve := ecdh.X25519()
+	pub, err := curve.NewPublicKey(pk.B[:])
+	if err != nil {
+		return err
+	}
+	priv, err := curve.NewPrivateKey(x25519TestScalar[:])
+	if err != nil {
+		return err
+	}
+	if _, err := priv.ECDH(pub); err != nil {
+		return fmt.Errorf("invalid public key: %w", err)
+	}
+	return nil
 }
 
 func (pk PublicKey) ToBytes() []byte {

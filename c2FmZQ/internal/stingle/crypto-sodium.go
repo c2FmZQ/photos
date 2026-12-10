@@ -107,13 +107,16 @@ func (k PublicKey) sodium() sodium.BoxPublicKey {
 
 // EncryptMessage encrypts a message using Authenticated Public Key Encryption.
 // https://pkg.go.dev/github.com/jamesruan/sodium#hdr-Authenticated_Public_Key_Encryption
-func EncryptMessage(msg []byte, pk PublicKey, sk *SecretKey) string {
+func EncryptMessage(msg []byte, pk PublicKey, sk *SecretKey) (string, error) {
+	if err := pk.Validate(); err != nil {
+		return "", err
+	}
 	var n sodium.BoxNonce
 	sodium.Randomize(&n)
 
 	m := []byte(n.Bytes)
 	m = append(m, []byte(sodium.Bytes(msg).Box(n, pk.sodium(), sodium.BoxSecretKey(*sk)))...)
-	return base64.StdEncoding.EncodeToString(m)
+	return base64.StdEncoding.EncodeToString(m), nil
 }
 
 // DecryptMessage decrypts a message using Authenticated Public Key Encryption.
@@ -138,8 +141,12 @@ func DecryptMessage(msg string, pk PublicKey, sk *SecretKey) ([]byte, error) {
 }
 
 // SealBoxBase64 encrypts a message using Anonymous Public Key Encryption.
-func (pk PublicKey) SealBoxBase64(msg []byte) string {
-	return base64.StdEncoding.EncodeToString(pk.SealBox(msg))
+func (pk PublicKey) SealBoxBase64(msg []byte) (string, error) {
+	b, err := pk.SealBox(msg)
+	if err != nil {
+		return "", err
+	}
+	return base64.StdEncoding.EncodeToString(b), nil
 }
 
 // SealBoxOpenBase64 decrypts a message encrypted by SealBoxBase64.
@@ -152,9 +159,12 @@ func (sk SecretKey) SealBoxOpenBase64(msg string) ([]byte, error) {
 }
 
 // SealBox encrypts a message using Anonymous Public Key Encryption.
-func (pk PublicKey) SealBox(msg []byte) []byte {
+func (pk PublicKey) SealBox(msg []byte) ([]byte, error) {
+	if err := pk.Validate(); err != nil {
+		return nil, err
+	}
 	b := sodium.Bytes(msg)
-	return []byte(b.SealedBox(pk.sodium()))
+	return []byte(b.SealedBox(pk.sodium())), nil
 }
 
 // SealBoxOpen decrypts a message encrypted by SealBox.

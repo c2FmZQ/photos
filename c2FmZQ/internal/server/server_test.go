@@ -97,7 +97,11 @@ type client struct {
 
 func (c *client) encodeParams(params map[string]string) string {
 	j, _ := json.Marshal(params)
-	return stingle.EncryptMessage(j, c.serverPublicKey, c.secretKey)
+	enc, err := stingle.EncryptMessage(j, c.serverPublicKey, c.secretKey)
+	if err != nil {
+		panic(err)
+	}
+	return enc
 }
 
 func nowString() string {

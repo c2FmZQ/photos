@@ -267,10 +267,13 @@ func (c *Client) GetUpdates() error {
 
 func (c *Client) processAlbumUpdate(a updateAlbum, userSK *stingle.SecretKey) error {
 	apkBytes, err := base64DecimalOrBase64Decode(a.PublicKey)
-	if err != nil || len(apkBytes) != 32 {
+	if err != nil {
 		return errors.New("invalid album public key")
 	}
-	apk := stingle.PublicKeyFromBytes(apkBytes)
+	apk, err := stingle.ParsePublicKey(apkBytes)
+	if err != nil {
+		return fmt.Errorf("invalid album public key: %w", err)
+	}
 
 	encSKBytes, err := base64DecimalOrBase64Decode(a.EncPrivateKey)
 	if err != nil {
@@ -579,7 +582,10 @@ func (c *Client) reEncryptHeader(encHeader string, fromSK *stingle.SecretKey, to
 		return "", err
 	}
 	defer wipeBytes(hdrPlain)
-	newEncHdr := toPK.SealBox(hdrPlain)
+	newEncHdr, err := toPK.SealBox(hdrPlain)
+	if err != nil {
+		return "", err
+	}
 	if len(newEncHdr) != size {
 		return "", errors.New("re-encrypted header has unexpected size")
 	}
@@ -633,7 +639,10 @@ func (c *Client) MoveFiles(from, to string, files []string, isMove bool) (string
 			if err != nil {
 				return "", err
 			}
-			toPK = stingle.PublicKeyFromBytes(pkBytes)
+			toPK, err = stingle.ParsePublicKey(pkBytes)
+			if err != nil {
+				return "", err
+			}
 		}
 
 		headers = make([]string, len(files))
@@ -887,8 +896,11 @@ func (c *Client) makeMetadata(pkB64, name string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	pk := stingle.PublicKeyFromBytes(pkBytes)
-	return stingle.EncryptAlbumMetadata(stingle.AlbumMetadata{Name: name}, pk), nil
+	pk, err := stingle.ParsePublicKey(pkBytes)
+	if err != nil {
+		return "", err
+	}
+	return stingle.EncryptAlbumMetadata(stingle.AlbumMetadata{Name: name}, pk)
 }
 
 func (c *Client) RenameCollection(collection, name string) (string, error) {
@@ -989,8 +1001,14 @@ func (c *Client) ShareCollection(collection string, perms PermissionsArg, member
 		if err != nil {
 			return "", err
 		}
-		pk := stingle.PublicKeyFromBytes(pkBytes)
-		sharingKeys[m] = pk.SealBoxBase64(rawSK)
+		pk, err := stingle.ParsePublicKey(pkBytes)
+		if err != nil {
+			return "", err
+		}
+		sharingKeys[m], err = pk.SealBoxBase64(rawSK)
+		if err != nil {
+			return "", err
+		}
 	}
 	albumJSON, _ := json.Marshal(albumObj)
 	keysJSON, _ := json.Marshal(sharingKeys)
@@ -1115,14 +1133,20 @@ func (c *Client) CreateCollection(name string) (string, error) {
 	}
 	rawSK := sk.ToBytes()
 	defer wipeBytes(rawSK)
-	encSK := userPK.SealBoxBase64(rawSK)
+	encSK, err := userPK.SealBoxBase64(rawSK)
+	if err != nil {
+		return "", err
+	}
 	pkB64 := base64.StdEncoding.EncodeToString(pk.ToBytes())
 
 	idBytes := make([]byte, 32)
 	_, _ = io.ReadFull(rand.Reader, idBytes)
 	albumID := base64.RawURLEncoding.EncodeToString(idBytes)
 	nowStr := strconv.FormatInt(time.Now().UnixMilli(), 10)
-	md := stingle.EncryptAlbumMetadata(stingle.AlbumMetadata{Name: name}, pk)
+	md, err := stingle.EncryptAlbumMetadata(stingle.AlbumMetadata{Name: name}, pk)
+	if err != nil {
+		return "", err
+	}
 
 	params, err := c.makeParams(map[string]string{
 		"albumId":       albumID,

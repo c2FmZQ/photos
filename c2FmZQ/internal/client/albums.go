@@ -60,8 +60,16 @@ func (c *Client) addAlbum(name string) (*stingle.Album, error) {
 	}
 	albumID := base64.RawURLEncoding.EncodeToString(b)
 	ask := stingle.MakeSecretKey()
-	encPrivateKey := c.PublicKey().SealBoxBase64(ask.ToBytes())
-	metadata := stingle.EncryptAlbumMetadata(stingle.AlbumMetadata{Name: name}, ask.PublicKey())
+	encPrivateKey, err := c.PublicKey().SealBoxBase64(ask.ToBytes())
+	if err != nil {
+		ask.Wipe()
+		return nil, err
+	}
+	metadata, err := stingle.EncryptAlbumMetadata(stingle.AlbumMetadata{Name: name}, ask.PublicKey())
+	if err != nil {
+		ask.Wipe()
+		return nil, err
+	}
 	publicKey := base64.StdEncoding.EncodeToString(ask.PublicKey().ToBytes())
 	ask.Wipe()
 
@@ -461,12 +469,15 @@ func (c *Client) renameDir(item ListItem, name string, recursive bool) (retErr e
 
 		c.Printf("Renaming %s -> %s (not synced)\n", strings.TrimSuffix(item.Filename, "/"), name)
 
+		md, err := stingle.EncryptAlbumMetadata(stingle.AlbumMetadata{Name: name}, pk)
+		if err != nil {
+			return err
+		}
 		var al AlbumList
 		commit, err := c.storage.OpenForUpdate(c.fileHash(albumList), &al)
 		if err != nil {
 			return err
 		}
-		md := stingle.EncryptAlbumMetadata(stingle.AlbumMetadata{Name: name}, pk)
 		al.Albums[item.Album.AlbumID].Metadata = md
 		al.Albums[item.Album.AlbumID].DateModified = nowJSON()
 		if err := commit(true, nil); err != nil {

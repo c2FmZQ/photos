@@ -1,6 +1,6 @@
 {
   "dependencies": {
     "base64-js": "^1.5.1",
-    "exifreader": "^4.52.0"
+    "exifreader": "^4.58.0"
   }
 }

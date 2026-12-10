@@ -24,7 +24,10 @@ import (
 func TestAlbumMetadata(t *testing.T) {
 	sk := MakeSecretKeyForTest()
 	md := AlbumMetadata{Name: "foobar"}
-	enc := EncryptAlbumMetadata(md, sk.PublicKey())
+	enc, err := EncryptAlbumMetadata(md, sk.PublicKey())
+	if err != nil {
+		t.Fatalf("EncryptAlbumMetadata: %v", err)
+	}
 
 	dec, err := DecryptAlbumMetadata(enc, sk)
 	if err != nil {

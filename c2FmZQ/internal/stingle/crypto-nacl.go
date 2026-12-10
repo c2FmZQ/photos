@@ -114,15 +114,18 @@ func (pk PublicKey) nacl() *[32]byte {
 }
 
 // EncryptMessage encrypts a message using Authenticated Public Key Encryption.
-func EncryptMessage(msg []byte, pk PublicKey, sk *SecretKey) string {
+func EncryptMessage(msg []byte, pk PublicKey, sk *SecretKey) (string, error) {
+	if err := pk.Validate(); err != nil {
+		return "", err
+	}
 	nonce := new([24]byte)
 	if _, err := rand.Read(nonce[:]); err != nil {
-		panic(err)
+		return "", err
 	}
 	out := make([]byte, len(nonce))
 	copy(out, nonce[:])
 	ret := box.Seal(out, msg, nonce, pk.nacl(), sk.B)
-	return base64.StdEncoding.EncodeToString(ret)
+	return base64.StdEncoding.EncodeToString(ret), nil
 }
 
 // DecryptMessage decrypts a message using Authenticated Public Key Encryption.
@@ -145,8 +148,12 @@ func DecryptMessage(msg string, pk PublicKey, sk *SecretKey) ([]byte, error) {
 }
 
 // SealBoxBase64 encrypts a message using Anonymous Public Key Encryption.
-func (pk PublicKey) SealBoxBase64(msg []byte) string {
-	return base64.StdEncoding.EncodeToString(pk.SealBox(msg))
+func (pk PublicKey) SealBoxBase64(msg []byte) (string, error) {
+	b, err := pk.SealBox(msg)
+	if err != nil {
+		return "", err
+	}
+	return base64.StdEncoding.EncodeToString(b), nil
 }
 
 // SealBoxOpenBase64 decrypts a message encrypted by SealBoxBase64.
@@ -159,12 +166,15 @@ func (sk SecretKey) SealBoxOpenBase64(msg string) ([]byte, error) {
 }
 
 // SealBox encrypts a message using Anonymous Public Key Encryption.
-func (pk PublicKey) SealBox(msg []byte) []byte {
+func (pk PublicKey) SealBox(msg []byte) ([]byte, error) {
+	if err := pk.Validate(); err != nil {
+		return nil, err
+	}
 	ret, err := box.SealAnonymous(nil, msg, pk.nacl(), rand.Reader)
 	if err != nil {
-		panic(err)
+		return nil, err
 	}
-	return ret
+	return ret, nil
 }
 
 // SealBoxOpen decrypts a message encrypted by SealBox.

@@ -225,7 +225,10 @@ func EncryptHeader(out io.Writer, hdr *Header, pk PublicKey) (err error) {
 	binary.Write(&h, binary.BigEndian, hdr.Filename)              // n bytes
 	binary.Write(&h, binary.BigEndian, hdr.VideoDuration)         // 4 bytes
 
-	encHdr := pk.SealBox(h.Bytes())
+	encHdr, err := pk.SealBox(h.Bytes())
+	if err != nil {
+		return err
+	}
 	hdrSize := make([]byte, 4)
 	binary.BigEndian.PutUint32(hdrSize, uint32(len(encHdr)))
 	if _, err = out.Write([]byte{'S', 'P', 1}); err != nil {

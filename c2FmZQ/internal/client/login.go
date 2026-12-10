@@ -211,6 +211,10 @@ func (c *Client) sendLogin(email, hashedPassword string) (*stingle.Response, err
 	if err != nil {
 		return nil, err
 	}
+	spk, err := stingle.ParsePublicKey(pk)
+	if err != nil {
+		return nil, fmt.Errorf("login: invalid serverPublicKey: %w", err)
+	}
 	token, ok := sr.Part("token").(string)
 	if !ok || token == "" {
 		return nil, fmt.Errorf("login: invalid token: %#v", sr.Part("token"))
@@ -220,7 +224,7 @@ func (c *Client) sendLogin(email, hashedPassword string) (*stingle.Response, err
 	c.Account.HashedPassword = hashedPassword
 	c.Account.Token = token
 	c.Account.UserID = id
-	c.Account.ServerPublicKey = stingle.PublicKeyFromBytes(pk)
+	c.Account.ServerPublicKey = spk
 	c.Account.IsBackedUp = true
 	return sr, nil
 }
@@ -278,9 +282,13 @@ func (c *Client) ChangePassword(password, newPassword string, doBackup bool) err
 	params["newPassword"] = pw
 	params["newSalt"] = strings.ToUpper(hex.EncodeToString(salt))
 	params["keyBundle"] = bundle
+	encParams, err := c.encodeParams(params)
+	if err != nil {
+		return err
+	}
 	form := url.Values{}
 	form.Set("token", c.Account.Token)
-	form.Set("params", c.encodeParams(params))
+	form.Set("params", encParams)
 
 	sr, err := c.sendRequest("/v2/login/changePass", form, "")
 	if err != nil {
@@ -341,9 +349,13 @@ func (c *Client) RecoverAccount(server, email, newPassword, backupPhrase string,
 	if err != nil {
 		return err
 	}
+	encParams, err := stingle.EncryptMessage(j, serverPK, sk)
+	if err != nil {
+		return err
+	}
 	form := url.Values{}
 	form.Set("email", email)
-	form.Set("params", stingle.EncryptMessage(j, serverPK, sk))
+	form.Set("params", encParams)
 
 	sr, err := c.sendRequest("/v2/login/recoverAccount", form, server)
 	if err != nil {
@@ -390,9 +402,13 @@ func (c *Client) DeleteAccount(password string) error {
 	params := make(map[string]string)
 	params["password"] = stingle.PasswordHashForLogin([]byte(password), c.Account.Salt)
 
+	encParams, err := c.encodeParams(params)
+	if err != nil {
+		return err
+	}
 	form := url.Values{}
 	form.Set("token", c.Account.Token)
-	form.Set("params", c.encodeParams(params))
+	form.Set("params", encParams)
 
 	sr, err := c.sendRequest("/v2/login/deleteUser", form, "")
 	if err != nil {
@@ -428,9 +444,13 @@ func (c *Client) UploadKeys(password string, doBackup bool) error {
 	params := make(map[string]string)
 	params["keyBundle"] = bundle
 
+	encParams, err := c.encodeParams(params)
+	if err != nil {
+		return err
+	}
 	form := url.Values{}
 	form.Set("token", c.Account.Token)
-	form.Set("params", c.encodeParams(params))
+	form.Set("params", encParams)
 
 	sr, err := c.sendRequest("/v2/keys/reuploadKeys", form, "")
 	if err != nil {
@@ -472,10 +492,13 @@ func (c *Client) checkKey(server, email string, sk *stingle.SecretKey) (stingle.
 	var serverPK stingle.PublicKey
 	if spk, ok := sr.Part("serverPK").(string); ok && spk != "" {
 		b, err := base64.StdEncoding.DecodeString(spk)
-		if err != nil || len(b) != 32 {
+		if err != nil {
 			return stingle.PublicKey{}, errors.New("invalid serverPK")
 		}
-		serverPK = stingle.PublicKeyFromBytes(b)
+		serverPK, err = stingle.ParsePublicKey(b)
+		if err != nil {
+			return stingle.PublicKey{}, fmt.Errorf("invalid serverPK: %w", err)
+		}
 	} else if c.Account != nil {
 		serverPK = c.Account.ServerPublicKey
 	} else {
