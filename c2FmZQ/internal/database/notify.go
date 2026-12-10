@@ -136,7 +136,12 @@ func (db *Database) TestPushEndpoint(user User, ep string) error {
 		log.Errorf("Marshal: %v", err)
 		return err
 	}
-	payload := []byte(user.PublicKey.SealBoxBase64(b))
+	sb, err := user.PublicKey.SealBoxBase64(b)
+	if err != nil {
+		log.Errorf("SealBoxBase64: %v", err)
+		return err
+	}
+	payload := []byte(sb)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	resp, err := db.pushServices.Send(ctx, webpush.Params{
@@ -249,7 +254,12 @@ func (db *Database) sendNotification(user User, ttl int, msg interface{}) error 
 		log.Errorf("Marshal: %v", err)
 		return err
 	}
-	payload := []byte(user.PublicKey.SealBoxBase64(b))
+	sb, err := user.PublicKey.SealBoxBase64(b)
+	if err != nil {
+		log.Errorf("SealBoxBase64: %v", err)
+		return err
+	}
+	payload := []byte(sb)
 	for ep := range pc.Endpoints {
 		if r := pc.Endpoints[ep].RetryAfter; r > time.Now().Unix() {
 			continue

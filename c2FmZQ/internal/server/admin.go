@@ -74,6 +74,11 @@ func (s *Server) handleAdminUsers(user database.User, req *http.Request) *stingl
 		log.Errorf("json.Marshal: %v", err)
 		return stingle.ResponseNOK()
 	}
+	enc, err := user.PublicKey.SealBox(b)
+	if err != nil {
+		log.Errorf("SealBox: %v", err)
+		return stingle.ResponseNOK()
+	}
 	return stingle.ResponseOK().
-		AddPart("users", user.PublicKey.SealBox(b))
+		AddPart("users", enc)
 }

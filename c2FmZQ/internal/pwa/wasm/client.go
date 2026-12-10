@@ -506,7 +506,7 @@ func (c *Client) publicKey() (stingle.PublicKey, error) {
 	if err != nil {
 		return stingle.PublicKey{}, err
 	}
-	return stingle.PublicKeyFromBytes(b), nil
+	return stingle.ParsePublicKey(b)
 }
 
 func (c *Client) serverPublicKey() (stingle.PublicKey, error) {
@@ -514,7 +514,7 @@ func (c *Client) serverPublicKey() (stingle.PublicKey, error) {
 	if err != nil {
 		return stingle.PublicKey{}, err
 	}
-	return stingle.PublicKeyFromBytes(b), nil
+	return stingle.ParsePublicKey(b)
 }
 
 func (c *Client) token() string {
@@ -543,7 +543,7 @@ func (c *Client) makeParams(obj any) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return stingle.EncryptMessage(b, spk, sk), nil
+	return stingle.EncryptMessage(b, spk, sk)
 }
 
 func base64DecimalOrBase64Decode(s string) ([]byte, error) {

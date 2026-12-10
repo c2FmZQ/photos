@@ -86,7 +86,10 @@ func testSodium() error {
 	defer sk.Wipe()
 	pk := sk.PublicKey()
 
-	enc := pk.SealBox([]byte("Hello!"))
+	enc, err := pk.SealBox([]byte("Hello!"))
+	if err != nil {
+		return err
+	}
 
 	type keyObj struct {
 		SK []byte `json:"sk"`
@@ -149,14 +152,20 @@ func testSodiumWrapper() error {
 	sk := stingle.MakeSecretKey()
 	defer sk.Wipe()
 	pk := sk.PublicKey()
-	authCT := stingle.EncryptMessage([]byte("Hello"), pk, sk)
+	authCT, err := stingle.EncryptMessage([]byte("Hello"), pk, sk)
+	if err != nil {
+		return err
+	}
 	authPT, err := stingle.DecryptMessage(authCT, pk, sk)
 	if err != nil || string(authPT) != "Hello" {
 		return fmt.Errorf("box_open failed: %v %q", err, string(authPT))
 	}
 
 	// box seal
-	anonCT := pk.SealBox([]byte("Hello"))
+	anonCT, err := pk.SealBox([]byte("Hello"))
+	if err != nil {
+		return err
+	}
 	anonPT, err := sk.SealBoxOpen(anonCT)
 	if err != nil || string(anonPT) != "Hello" {
 		return fmt.Errorf("box_seal_open failed: %v %q", err, string(anonPT))

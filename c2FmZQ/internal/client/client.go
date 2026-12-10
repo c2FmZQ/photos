@@ -255,8 +255,11 @@ func (c *Client) fileHash(fn string) string {
 	return filepath.Join(n[:2], n)
 }
 
-func (c *Client) encodeParams(params map[string]string) string {
-	j, _ := json.Marshal(params)
+func (c *Client) encodeParams(params map[string]string) (string, error) {
+	j, err := json.Marshal(params)
+	if err != nil {
+		return "", err
+	}
 	sk := c.SecretKey()
 	defer sk.Wipe()
 	return stingle.EncryptMessage(j, c.Account.ServerPublicKey, sk)

@@ -31,7 +31,10 @@ func TestEncryptDecrypt(t *testing.T) {
 	receiverKey := MakeSecretKeyForTest()
 
 	msg := []byte("blah blah blah 123")
-	encrypted := EncryptMessage(msg, receiverKey.PublicKey(), senderKey)
+	encrypted, err := EncryptMessage(msg, receiverKey.PublicKey(), senderKey)
+	if err != nil {
+		t.Fatalf("EncryptMessage failed, err: %v", err)
+	}
 
 	if got, err := DecryptMessage(encrypted, senderKey.PublicKey(), receiverKey); err != nil {
 		t.Errorf("DecryptMessage failed, err: %v", err)
@@ -43,7 +46,10 @@ func TestEncryptDecrypt(t *testing.T) {
 func TestSealBox(t *testing.T) {
 	key := MakeSecretKeyForTest()
 	msg := []byte("foo bar")
-	enc := key.PublicKey().SealBox(msg)
+	enc, err := key.PublicKey().SealBox(msg)
+	if err != nil {
+		t.Fatalf("SealBox failed: %v", err)
+	}
 
 	dec, err := key.SealBoxOpen(enc)
 	if err != nil {
@@ -96,7 +102,10 @@ func TestSecurityTruncatedStreamAndMalformedHeader(t *testing.T) {
 	// Malformed short sealed payload in DecryptHeader must return error without panicking (SEC-11).
 	sk := MakeSecretKeyForTest()
 	defer sk.Wipe()
-	shortPayload := sk.PublicKey().SealBox([]byte("short"))
+	shortPayload, err := sk.PublicKey().SealBox([]byte("short"))
+	if err != nil {
+		t.Fatalf("SealBox failed: %v", err)
+	}
 	var buf bytes.Buffer
 	buf.Write([]byte{'S', 'P', 1})
 	buf.Write(make([]byte, 32))
@@ -111,11 +120,60 @@ func TestSecurityTruncatedStreamAndMalformedHeader(t *testing.T) {
 	defer albumSK.Wipe()
 	otherSK := MakeSecretKeyForTest()
 	defer otherSK.Wipe()
+	encPK, err := sk.PublicKey().SealBoxBase64(albumSK.ToBytes())
+	if err != nil {
+		t.Fatalf("SealBoxBase64 failed: %v", err)
+	}
 	album := Album{
 		PublicKey:     base64.StdEncoding.EncodeToString(otherSK.PublicKey().ToBytes()),
-		EncPrivateKey: sk.PublicKey().SealBoxBase64(albumSK.ToBytes()),
+		EncPrivateKey: encPK,
 	}
 	if _, err := album.SK(sk); err == nil {
 		t.Errorf("Expected Album.SK to fail on mismatched PublicKey")
+	}
+}
+
+func TestLowOrderPublicKeysRejected(t *testing.T) {
+	lowOrderPoints := [][]byte{
+		make([]byte, 32), // all zeros (order 1)
+		{1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+		{0xe0, 0xeb, 0x7a, 0x7c, 0x3b, 0x41, 0xb8, 0xae, 0x16, 0x56, 0xe3, 0xfa, 0xf1, 0x9f, 0xc4, 0x6a, 0xda, 0x09, 0x8d, 0xeb, 0x9c, 0x32, 0xb1, 0xfd, 0x86, 0x62, 0x05, 0x16, 0x5f, 0x49, 0xb8, 0x00},
+		{0x5f, 0x9c, 0x95, 0xbc, 0xa3, 0x50, 0x8c, 0x24, 0xb1, 0xd0, 0xb1, 0x55, 0x9c, 0x83, 0xef, 0x5b, 0x04, 0x44, 0x5c, 0xc4, 0x58, 0x1c, 0x8e, 0x86, 0xd8, 0x22, 0x4e, 0xdd, 0xd0, 0x9f, 0x11, 0x57},
+		{0xec, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x7f},
+		{0xed, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x7f},
+		{0xee, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x7f},
+	}
+
+	sk := MakeSecretKeyForTest()
+	defer sk.Wipe()
+
+	for i, raw := range lowOrderPoints {
+		if _, err := ParsePublicKey(raw); err == nil {
+			t.Errorf("case %d: ParsePublicKey accepted low-order point", i)
+		}
+		pk := PublicKeyFromBytes(raw)
+		if err := pk.Validate(); err == nil {
+			t.Errorf("case %d: Validate accepted low-order point", i)
+		}
+		if _, err := pk.SealBox([]byte("hello")); err == nil {
+			t.Errorf("case %d: SealBox accepted low-order point", i)
+		}
+		if _, err := pk.SealBoxBase64([]byte("hello")); err == nil {
+			t.Errorf("case %d: SealBoxBase64 accepted low-order point", i)
+		}
+		if _, err := EncryptMessage([]byte("hello"), pk, sk); err == nil {
+			t.Errorf("case %d: EncryptMessage accepted low-order point", i)
+		}
+		if _, err := EncryptAlbumMetadata(AlbumMetadata{Name: "test"}, pk); err == nil {
+			t.Errorf("case %d: EncryptAlbumMetadata accepted low-order point", i)
+		}
+		c := Contact{PublicKey: base64.StdEncoding.EncodeToString(raw)}
+		if _, err := c.PK(); err == nil {
+			t.Errorf("case %d: Contact.PK accepted low-order point", i)
+		}
+		bundle := MakeKeyBundle(pk)
+		if _, _, err := DecodeKeyBundle(bundle); err == nil {
+			t.Errorf("case %d: DecodeKeyBundle accepted low-order point", i)
+		}
 	}
 }

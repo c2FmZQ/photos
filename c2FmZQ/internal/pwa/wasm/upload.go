@@ -330,7 +330,10 @@ func (c *Client) uploadFile(collection string, item *uploadItem, noStreaming boo
 		if err != nil {
 			return err
 		}
-		pk = stingle.PublicKeyFromBytes(pkBytes)
+		pk, err = stingle.ParsePublicKey(pkBytes)
+		if err != nil {
+			return err
+		}
 	}
 
 	hdrs, binHdrs, hdrBase64, err := c.makeUploadHeaders(pk, item)

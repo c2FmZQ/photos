@@ -74,8 +74,7 @@ func (c Contact) PK() (pk PublicKey, err error) {
 	if err != nil {
 		return
 	}
-	pk = PublicKeyFromBytes(b)
-	return
+	return ParsePublicKey(b)
 }
 
 // Name returns the decrypted file name.
@@ -98,7 +97,7 @@ func (a Album) SK(sk *SecretKey) (*SecretKey, error) {
 	ask := SecretKeyFromBytes(b)
 	if a.PublicKey != "" {
 		pkBytes, err := base64.StdEncoding.DecodeString(a.PublicKey)
-		if err != nil || PublicKeyFromBytes(pkBytes) != ask.PublicKey() {
+		if err != nil || len(pkBytes) != 32 || PublicKeyFromBytes(pkBytes) != ask.PublicKey() {
 			ask.Wipe()
 			return nil, fmt.Errorf("album public key mismatch")
 		}

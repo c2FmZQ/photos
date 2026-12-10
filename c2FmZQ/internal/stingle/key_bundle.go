@@ -67,8 +67,11 @@ func DecodeKeyBundle(bundle string) (pk PublicKey, hasSK bool, err error) {
 	default:
 		return pk, false, errors.New("unexpected key file type")
 	}
-	return PublicKeyFromBytes(key), hasSK, nil
-
+	pk, err = ParsePublicKey(key)
+	if err != nil {
+		return PublicKey{}, false, err
+	}
+	return pk, hasSK, nil
 }
 
 // MakeKeyBundle creates a KeyBundle with the public key.

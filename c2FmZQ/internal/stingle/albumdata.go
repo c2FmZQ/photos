@@ -50,7 +50,7 @@ func DecryptAlbumMetadata(md string, sk *SecretKey) (*AlbumMetadata, error) {
 }
 
 // EncryptAlbumMetadata encrypts an album's metadata.
-func EncryptAlbumMetadata(md AlbumMetadata, pk PublicKey) string {
+func EncryptAlbumMetadata(md AlbumMetadata, pk PublicKey) (string, error) {
 	var buf bytes.Buffer
 	buf.Write([]byte{1}) // version
 	binary.Write(&buf, binary.BigEndian, uint32(len(md.Name)))
