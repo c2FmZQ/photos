@@ -249,7 +249,7 @@ func (s *Server) httpServer() *http.Server {
 		},
 		ErrorLog: log.GoLogger(),
 		TLSConfig: &tls.Config{
-			MinVersion: tls.VersionTLS12,
+			MinVersion: tls.VersionTLS13,
 			NextProtos: []string{"h2", "http/1.1"},
 		},
 	}
@@ -286,7 +286,7 @@ func (s *Server) RunWithAutocert(domain, addr string) error {
 
 	s.srv = s.httpServer()
 	s.srv.TLSConfig = certManager.TLSConfig()
-	s.srv.TLSConfig.MinVersion = tls.VersionTLS12
+	s.srv.TLSConfig.MinVersion = tls.VersionTLS13
 	return s.srv.ListenAndServeTLS("", "")
 }
 

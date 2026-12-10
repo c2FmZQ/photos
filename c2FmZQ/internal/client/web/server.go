@@ -79,7 +79,7 @@ func (s *Server) httpServer() *http.Server {
 		},
 		ErrorLog: log.GoLogger(),
 		TLSConfig: &tls.Config{
-			MinVersion: tls.VersionTLS12,
+			MinVersion: tls.VersionTLS13,
 		},
 	}
 	return s.srv

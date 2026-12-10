@@ -134,7 +134,7 @@ func startServer(t *testing.T) (*wrapper, func()) {
 	port := l.Addr().(*net.TCPAddr).Port
 	l = tls.NewListener(l, &tls.Config{
 		Certificates: []tls.Certificate{tlsCert},
-		MinVersion:   tls.VersionTLS12,
+		MinVersion:   tls.VersionTLS13,
 	})
 	url := fmt.Sprintf("https://devtest.local:%d/", port)
 	s.BaseURL = url
